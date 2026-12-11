@@ -7,8 +7,10 @@ import {
   cancelSale,
   declineQuote,
   markInstalled,
+  markInvoicePaid,
   markNotInstalled,
   setSiteVisitDay,
+  undoInvoicePaid,
   setSiteVisitDone,
   undoAcceptance,
 } from "@/app/(app)/app/leads/quote-outcome-actions";
@@ -53,6 +55,7 @@ import {
   type QuoteStatus,
 } from "@/lib/quotes/outcome";
 import { addDays, calgaryDateOf, formatDay } from "@/lib/time";
+import { PAID_METHOD_OPTIONS, paidWords, type InvoiceFacts } from "@/lib/quotes/invoice";
 import { cn } from "@/lib/utils";
 
 // The quote's outcome on the lead page (Keenan, 2026-11-09, round 8). Owner
@@ -82,6 +85,8 @@ export type QuoteOutcomeData = {
   // Round 17: the site visit (lead_site_visits), step 3 of Where you're at
   // on their link: its day, and when Keenan marked it Done.
   siteVisit: { on: string | null; doneAt: string | null };
+  // Round 24: the invoice, once the job is installed (null before).
+  invoice: InvoiceFacts | null;
   quote: {
     id: string;
     status: QuoteStatus;
@@ -115,10 +120,11 @@ export type QuoteOutcomeProps = QuoteOutcomeData & {
   today: string;
 };
 
-type Sheet = "accept" | "decline" | "cancel" | "undo" | "installed" | "not_installed" | "install_on" | "site_visit" | null;
+type Sheet = "accept" | "decline" | "cancel" | "undo" | "installed" | "not_installed" | "install_on" | "site_visit" | "paid" | "unpaid" | null;
 type Answer = { ok: true } | { ok: false; message: string };
 
 const OPEN_FOR_ACCEPT: readonly QuoteStatus[] = ["draft", "presented", "declined", "cancelled"];
+const isPaidMethodValue = (value: string | null): value is NonNullable<InvoiceFacts["paidMethod"]> => value !== null && PAID_METHOD_OPTIONS.some((option) => option.value === value);
 
 export function QuoteOutcome({
   leadId,
@@ -127,6 +133,7 @@ export function QuoteOutcome({
   meetingInstallOn,
   installedAt,
   siteVisit,
+  invoice,
   quote,
   options,
   commission,
@@ -148,6 +155,10 @@ export function QuoteOutcome({
   const [installedOn, setInstalledOn] = useState(today);
   // The site visit's day (round 17)
   const [visitOn, setVisitOn] = useState("");
+  // Round 24: Mark paid
+  const [paidOn, setPaidOn] = useState(today);
+  const [paidMethod, setPaidMethod] = useState<InvoiceFacts["paidMethod"]>(null);
+  const [paidNote, setPaidNote] = useState("");
 
   const state = outcomeState(quote.status, leadStatus);
   const offered = outcomeActions(state);
@@ -195,6 +206,11 @@ export function QuoteOutcome({
       setNote("");
     }
     if (next === "installed") setInstalledOn(today);
+    if (next === "paid") {
+      setPaidOn(today);
+      setPaidMethod(null);
+      setPaidNote("");
+    }
     if (next === "install_on") setPlannedOn(installOn ?? "");
     if (next === "site_visit") setVisitOn(siteVisit.on ?? "");
     setSheet(next);
@@ -227,6 +243,11 @@ export function QuoteOutcome({
       case "accepted":
         return "Sold. This quote's numbers are locked: undo the acceptance to change them in meeting mode.";
       case "installed":
+        if (invoice && !invoice.paidOn) {
+          return commission.kind === "earning" && commission.status === "pending"
+            ? "Installed. Their link is now their wrap-up page with the invoice. The setter's commission is owed until you mark it paid in Pay."
+            : "Installed. Their link is now their wrap-up page with the invoice.";
+        }
         return commission.kind === "earning" && commission.status === "pending"
           ? "Installed. The setter's commission is owed until you mark it paid in Pay."
           : "Installed. The job is done.";
@@ -369,6 +390,39 @@ export function QuoteOutcome({
                       {installOn ? "Change" : "Add a day"}
                     </button>
                   ) : null}
+                </dd>
+              </>
+            ) : null}
+            {/* Round 24: the invoice, once installed; Mark paid and Undo. */}
+            {state === "installed" && invoice ? (
+              <>
+                <dt className="self-center text-muted-foreground">Invoice</dt>
+                <dd className="flex flex-wrap items-center gap-x-3" data-testid="quote-outcome-invoice" data-paid={invoice.paidOn !== null}>
+                  {invoice.paidOn ? (
+                    <span className="inline-flex items-center gap-1.5 font-semibold" data-testid="invoice-state">
+                      <Check aria-hidden="true" className="size-4" strokeWidth={2.5} />
+                      {invoice.number}, {paidWords(invoice)}
+                    </span>
+                  ) : (
+                    <span data-testid="invoice-state">
+                      {invoice.number}, invoiced {formatDay(invoice.issuedOn)}. Not paid yet.
+                    </span>
+                  )}
+                  {invoice.paidOn ? (
+                    <button
+                      type="button"
+                      onClick={() => open("unpaid")}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="outcome-unpaid"
+                    >
+                      Undo
+                    </button>
+                  ) : (
+                    <Button type="button" size="sm" variant="outline" onClick={() => open("paid")} data-testid="outcome-paid">
+                      Mark paid
+                    </Button>
+                  )}
+                  {invoice.paidNote ? <span className="block w-full text-muted-foreground text-pretty whitespace-pre-wrap">{invoice.paidNote}</span> : null}
                 </dd>
               </>
             ) : null}
@@ -719,6 +773,87 @@ export function QuoteOutcome({
           </ul>
           <ActionMessage text={message} />
         </div>
+      </DialogPanel>
+
+      {/* Round 24: Mark paid, with the day, how they paid and a note only
+          Keenan sees. The wrap-up page and the invoice then say paid in full. */}
+      <DialogPanel
+        open={sheet === "paid"}
+        onClose={close}
+        title="Mark the invoice paid"
+        testId="outcome-paid-sheet"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={close} disabled={pending}>
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={pending || !paidOn || !paidMethod}
+              data-testid="outcome-paid-confirm"
+              onClick={() => paidMethod && run(() => markInvoicePaid({ leadId, on: paidOn, method: paidMethod, note: paidNote }))}
+            >
+              {pending ? "Saving" : paidMethod ? "Mark paid" : "Pick how they paid"}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5 text-sm">
+          {invoice ? (
+            <p className="text-muted-foreground" data-testid="outcome-paid-invoice">
+              Invoice {invoice.number}, invoiced {formatDay(invoice.issuedOn)}.
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="outcome-paid-on">Day they paid</Label>
+            <DateField id="outcome-paid-on" max={today} required value={paidOn} onChange={setPaidOn} testId="outcome-paid-on" />
+          </div>
+          <AnswerGroup
+            name="outcome-paid-method"
+            legend="How they paid"
+            options={[...PAID_METHOD_OPTIONS]}
+            value={paidMethod}
+            columns={3}
+            onChange={(value) => {
+              setPaidMethod(isPaidMethodValue(value) ? value : null);
+              setMessage(null);
+            }}
+          />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="outcome-paid-note">Note, if you like (only you see it)</Label>
+            <Textarea
+              id="outcome-paid-note"
+              rows={2}
+              maxLength={500}
+              value={paidNote}
+              onChange={(event) => setPaidNote(event.target.value)}
+              className="min-h-16"
+              data-testid="outcome-paid-note"
+            />
+          </div>
+          <p className="text-pretty text-muted-foreground">Their wrap-up page and the invoice then say &ldquo;Paid in full&rdquo; in place of the amount due and how to pay.</p>
+          <ActionMessage text={message} />
+        </div>
+      </DialogPanel>
+
+      <DialogPanel
+        open={sheet === "unpaid"}
+        onClose={close}
+        title="Undo the payment?"
+        testId="outcome-unpaid-sheet"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={close} disabled={pending}>
+              Keep it paid
+            </Button>
+            <Button type="button" variant="destructive" disabled={pending} data-testid="outcome-unpaid-confirm" onClick={() => run(() => undoInvoicePaid({ leadId }))}>
+              {pending ? "Saving" : "Undo payment"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-pretty">The invoice goes back to not paid: their wrap-up page shows the amount due and how to pay again.</p>
+        <ActionMessage text={message} className="mt-4" />
       </DialogPanel>
 
       {/* Not installed yet: a wrong Installed tap or day put right. */}

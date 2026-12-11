@@ -5,6 +5,7 @@ import type { QuoteRun } from "@/lib/pricing";
 import { choiceLabel, runName } from "@/lib/quote-link/view";
 import { CUSTOMER_OFFER_NAME } from "@/lib/quotes/offers";
 import { cancelWindowWords, isOutcomeReason, plannedInstallLine } from "@/lib/quotes/outcome";
+import { methodWords } from "@/lib/quotes/invoice";
 import { formatDay } from "@/lib/time";
 import type { Database, Json } from "@/types/database";
 
@@ -207,6 +208,30 @@ export function describeEvent(event: TimelineEvent, runs: readonly QuoteRun[] | 
     }
     case "install_day_cleared":
       return "Took the install day off.";
+    // Round 24: the wrap-up page. The invoice's number and dates, how they
+    // paid; never an amount or Keenan's note.
+    case "invoice_issued": {
+      const number = typeof payload.number === "string" ? payload.number : null;
+      return number ? `Invoiced, ${number}. Their link is now their wrap-up page.` : "Invoiced. Their link is now their wrap-up page.";
+    }
+    case "invoice_paid": {
+      const number = typeof payload.number === "string" ? ` ${payload.number}` : "";
+      const day = dayIn(payload.day);
+      const how = methodWords(payload.method);
+      return `Marked invoice${number} paid${day ? ` on ${day}` : ""}${how ? ` by ${how}` : ""}.`;
+    }
+    case "invoice_paid_undone": {
+      const number = typeof payload.number === "string" ? ` ${payload.number}` : "";
+      return `Undid the payment on invoice${number}.`;
+    }
+    case "add_on_asked": {
+      const positions = Array.isArray(payload.positions) ? payload.positions.filter((at): at is number => typeof at === "number") : [];
+      const named = runs ? positions.filter((at) => at >= 0 && at < runs.length).map((at) => runName(runs[at], at)) : [];
+      const fallback = Array.isArray(payload.names) ? payload.names.filter((name): name is string => typeof name === "string" && name.trim() !== "") : [];
+      const lines = named.length > 0 ? named : fallback;
+      const feet = typeof payload.feet === "number" && payload.feet > 0 ? ` (${payload.feet} ft)` : "";
+      return lines.length > 0 ? `Asked about adding ${listWords(lines)}${feet} on their wrap-up page.` : "Asked about adding more lights on their wrap-up page.";
+    }
     // Round 20: Keenan deleted the lead, then restored it from Deleted.
     case "lead_deleted":
       return "Deleted the lead.";
@@ -265,10 +290,16 @@ export function isCustomerEvent(type: TimelineEvent["type"], payload: Json | nul
   if (type === "install_day_picked" || type === "install_day_changed") {
     return typeof payload === "object" && payload !== null && !Array.isArray(payload) && payload.by === "customer";
   }
-  return type === "quote_link_opened" || type === "install_requested" || type === "agreement_signed";
+  return type === "quote_link_opened" || type === "install_requested" || type === "agreement_signed" || type === "add_on_asked";
 }
 
 // A YYYY-MM-DD day in a payload, in words ("Thu, Dec 10").
+// "Front upper", "Front upper and Back lower", "A, B and C"
+function listWords(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 function dayIn(value: unknown): string | null {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : null;
 }
