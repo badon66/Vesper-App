@@ -328,6 +328,16 @@ Six parts on the `round18` branch. Additive schema changes in four migrations (`
 - [x] The day on Where you're at, At a glance, the Accepted sheet, the timeline (picked, moved) and the link card's booking box; Keenan's push "[name] picked [day] for their install."
 - [x] Unit tests, the install-day race tests (`tests/rls/round23-install-days.test.ts`: two customers for the last spot, three for two, the meeting against the link), the database suite, a new walk-through (`tests/live/round23-walkthrough.mjs`: phone, 430, iPad and laptop), and the quote link (phone and laptop), meeting and quote outcomes walk-throughs one after another.
 
+### Round 24: the wrap-up page (Keenan, 2026-12-10; customer-facing and it shows money, tested properly but lean: unit tests for the invoice totals, the quote-link walk-through at phone and laptop sizes with the scroll check; merges on green after 9:30 pm, no preview)
+- [x] Once a lead is marked Installed, the link the customer already has is their wrap-up page: two tabs, Your install (first) and Add more; no Christmas banner; the tracker's four steps done.
+- [x] Your install: the thank-you with their name, package, description and picture; What was installed, the quote's breakdown with a total equal to the accepted quote's to the cent; Amount due with the terms from Settings; How to pay (e-Transfer, cheque, cash), each only while on in Settings; Download invoice (one-page PDF) and Print; the warranty start line; their documents.
+- [x] Invoice numbers in order from VL-1001 (Tina's, reserved), the first time a job is marked Installed, never changing; the invoice date is the install date.
+- [x] Mark paid (date, way, optional note) and Undo on the Outcome card; the page and the PDF say "Paid in full on [date]. Thank you."; At a glance and the timeline show invoiced and paid; only Keenan sees or changes payment details, enforced in the database.
+- [x] Add more: every measured line they didn't get with its feet and today's price; ticked lines total (upper access, no second controller); "Ask Keenan about adding this" records the ask on the timeline and alerts Keenan without touching the bill; "You've got the full package" with Call and Text when there is nothing more.
+- [x] Settings, Payments: the e-Transfer email, the cheque name, three switches, the terms line.
+- [x] Send wrap-up on an installed lead, with its ready text.
+- [x] Unit tests (`tests/unit/wrapup.test.ts`: the invoice's items add up and its total equals the accepted total across rates, flat prices, discounts, the minimum, GST on and off and two boxes), the database test (`tests/rls/invoices.test.ts`), and the quote-link walk-throughs at phone and laptop sizes with the wrap-up, Add more, the PDF and the scroll check.
+
 ## M4: Pipeline board and lead detail (iPad and desktop)
 **Parked (Keenan, 2026-11-02).** Not started or planned until Keenan says otherwise.
 - [ ] The board is a Board view inside Leads for the owner on iPad and desktop; phones keep the list
