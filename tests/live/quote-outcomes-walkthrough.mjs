@@ -236,6 +236,7 @@ async function cleanUp() {
     // Round 18: Keenan's changes after the yes point at the quote and lead.
     await admin.from("quote_revisions").delete().in("lead_id", leadIds);
     await admin.from("earnings").delete().in("lead_id", leadIds);
+    await admin.from("invoices").delete().in("lead_id", leadIds);
     await admin.from("lead_site_visits").delete().in("lead_id", leadIds);
     await admin.from("slot_holds").delete().in("lead_id", leadIds);
     await admin.from("meetings").update({ rebooked_as: null }).in("lead_id", leadIds);

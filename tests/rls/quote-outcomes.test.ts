@@ -233,6 +233,7 @@ async function removeEverything() {
   }
   const allLeads = [...leadIds];
   if (allLeads.length > 0) await admin.from("earnings").delete().in("lead_id", allLeads);
+  if (allLeads.length > 0) await admin.from("invoices").delete().in("lead_id", allLeads);
   if (ids.length > 0) await admin.from("earnings").delete().in("profile_id", ids);
   if (allLeads.length > 0) await admin.from("quote_links").delete().in("lead_id", allLeads);
   if (allLeads.length > 0) await admin.from("quotes").delete().in("lead_id", allLeads);

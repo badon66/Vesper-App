@@ -213,6 +213,19 @@ export const settingsFormSchema = z.object({
   install_jobs_per_day: wholeNumber(1, 20),
   install_lead_days_white: wholeNumber(0, 60),
   install_lead_days_colour: wholeNumber(0, 60),
+  // Round 24 (Keenan, 2026-12-10): Payments, for the wrap-up page and the
+  // invoice: where an e-Transfer goes, who a cheque is payable to, which ways
+  // to pay are on, and the terms line.
+  payment_etransfer_email: z
+    .string()
+    .trim()
+    .pipe(z.union([z.literal(""), z.email({ error: "needs a real email address" })]))
+    .pipe(z.string().max(120, { error: "must be under 120 characters" })),
+  payment_cheque_payable_to: z.string().trim().max(80, { error: "must be under 80 characters" }),
+  payment_etransfer_on: z.boolean(),
+  payment_cheque_on: z.boolean(),
+  payment_cash_on: z.boolean(),
+  payment_terms: z.string().trim().min(1, { error: "is needed" }).max(80, { error: "must be under 80 characters" }),
   // The quote link (2026-11-02): the least a job can cost before GST.
   min_job_total: moneyOrUnset,
   faq_text: z
@@ -377,6 +390,12 @@ export function settingsFormDataToInput(
     install_jobs_per_day: text("install_jobs_per_day"),
     install_lead_days_white: text("install_lead_days_white"),
     install_lead_days_colour: text("install_lead_days_colour"),
+    payment_etransfer_email: text("payment_etransfer_email"),
+    payment_cheque_payable_to: text("payment_cheque_payable_to"),
+    payment_etransfer_on: formData.get("payment_etransfer_on") === "on",
+    payment_cheque_on: formData.get("payment_cheque_on") === "on",
+    payment_cash_on: formData.get("payment_cash_on") === "on",
+    payment_terms: text("payment_terms"),
     min_job_total: text("min_job_total"),
     black_friday_kind: text("black_friday_kind") || "none",
     black_friday_value: text("black_friday_value"),
@@ -442,6 +461,14 @@ export function settingsUpdateFromValues(v: SettingsFormValues): SettingsUpdate 
     install_jobs_per_day: v.install_jobs_per_day,
     install_lead_days_white: v.install_lead_days_white,
     install_lead_days_colour: v.install_lead_days_colour,
+    payment_etransfer_email: v.payment_etransfer_email,
+    payment_cheque_payable_to: v.payment_cheque_payable_to,
+    // e-Transfer needs an address and a cheque needs a name: without one,
+    // that way to pay is off whatever the switch says.
+    payment_etransfer_on: v.payment_etransfer_on && v.payment_etransfer_email !== "",
+    payment_cheque_on: v.payment_cheque_on && v.payment_cheque_payable_to !== "",
+    payment_cash_on: v.payment_cash_on,
+    payment_terms: v.payment_terms,
     min_job_total: v.min_job_total,
     ...blackFridayColumns(v.black_friday_kind, v.black_friday_value),
     faq_text: v.faq_text,
@@ -510,6 +537,12 @@ export type SettingsFormDefaults = {
   install_jobs_per_day: string;
   install_lead_days_white: string;
   install_lead_days_colour: string;
+  payment_etransfer_email: string;
+  payment_cheque_payable_to: string;
+  payment_etransfer_on: boolean;
+  payment_cheque_on: boolean;
+  payment_cash_on: boolean;
+  payment_terms: string;
   min_job_total: string;
   black_friday_kind: BlackFridayKindInput;
   black_friday_value: string;
@@ -573,6 +606,12 @@ export function settingsRowToFormDefaults(row: SettingsRow): SettingsFormDefault
     install_jobs_per_day: String(row.install_jobs_per_day),
     install_lead_days_white: String(row.install_lead_days_white),
     install_lead_days_colour: String(row.install_lead_days_colour),
+    payment_etransfer_email: row.payment_etransfer_email,
+    payment_cheque_payable_to: row.payment_cheque_payable_to,
+    payment_etransfer_on: row.payment_etransfer_on,
+    payment_cheque_on: row.payment_cheque_on,
+    payment_cash_on: row.payment_cash_on,
+    payment_terms: row.payment_terms,
     min_job_total: row.min_job_total === null ? "" : row.min_job_total.toFixed(2),
     black_friday_kind: row.black_friday_kind === "percent" || row.black_friday_kind === "amount" ? row.black_friday_kind : "none",
     black_friday_value:

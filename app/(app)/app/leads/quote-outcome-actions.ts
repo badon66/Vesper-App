@@ -12,6 +12,7 @@ import {
   type AcceptResult,
 } from "@/lib/quotes/outcome";
 import { FULL_WRAP_ID } from "@/lib/quotes/offers";
+import { OUTCOME_FALLBACK as OUTCOME_FALLBACK_MESSAGE } from "@/lib/quotes/outcome";
 import { acceptedDiscounts, acceptedTotals } from "@/lib/quotes/outcome-card";
 import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
@@ -332,6 +333,69 @@ export async function setSiteVisitDone(input: z.input<typeof siteVisitDoneSchema
     .from("lead_site_visits")
     .upsert({ lead_id: parsed.data.leadId, done_at: parsed.data.done ? now : null, updated_at: now }, { onConflict: "lead_id" });
   if (error) return outcomeFailure(error);
+  refresh(parsed.data.leadId);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- the invoice (round 24)
+
+// Round 24 (Keenan, 2026-12-10): Mark paid on the Outcome card, with the
+// day, how they paid and a note only Keenan sees; and Undo. One database
+// function each, owner only; the wrap-up page and the invoice PDF read the
+// result through the token.
+const paidSchema = z.object({
+  leadId: id,
+  on: day,
+  method: z.enum(["etransfer", "cheque", "cash"]),
+  note: z.string().max(500).optional().nullable(),
+});
+
+export async function markInvoicePaid(input: z.input<typeof paidSchema>): Promise<OutcomeResult> {
+  const refused = await owner();
+  if (refused) return refused;
+  const parsed = paidSchema.safeParse(input);
+  if (!parsed.success) {
+    return parsed.error.issues[0]?.path[0] === "on"
+      ? { ok: false, code: "bad_date", message: OUTCOME_MESSAGES.bad_date }
+      : { ok: false, code: "no_lead", message: OUTCOME_MESSAGES.no_lead };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invoice_mark_paid", {
+    p_lead: parsed.data.leadId,
+    p_on: parsed.data.on,
+    p_method: parsed.data.method,
+    p_note: parsed.data.note?.trim() || undefined,
+  });
+  if (error) return outcomeFailure(error);
+  const result = data as { ok?: boolean; state?: string } | null;
+  if (!result?.ok) {
+    const state = result?.state ?? "failed";
+    const message =
+      state === "already_paid"
+        ? "This invoice is already marked paid."
+        : state === "not_invoiced"
+          ? "There's no invoice yet. Mark the job Installed first."
+          : state === "bad_date"
+            ? OUTCOME_MESSAGES.bad_date
+            : OUTCOME_FALLBACK_MESSAGE;
+    return { ok: false, code: state, message };
+  }
+  refresh(parsed.data.leadId);
+  return { ok: true };
+}
+
+const unpaidSchema = z.object({ leadId: id });
+
+export async function undoInvoicePaid(input: z.input<typeof unpaidSchema>): Promise<OutcomeResult> {
+  const refused = await owner();
+  if (refused) return refused;
+  const parsed = unpaidSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "no_lead", message: OUTCOME_MESSAGES.no_lead };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invoice_undo_paid", { p_lead: parsed.data.leadId });
+  if (error) return outcomeFailure(error);
+  const result = data as { ok?: boolean; state?: string } | null;
+  if (!result?.ok) return { ok: false, code: result?.state ?? "failed", message: result?.state === "not_paid" ? "This invoice isn't marked paid." : OUTCOME_FALLBACK_MESSAGE };
   refresh(parsed.data.leadId);
   return { ok: true };
 }

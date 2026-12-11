@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { CustomerQuoteView } from "@/components/quote-link/customer-quote";
+import { WrapupView } from "@/components/quote-link/wrapup";
 import { ClosedQuote, QuoteShell, QuoteUnavailable } from "@/components/quote-link/quote-shell";
 import { loadCustomerQuote, type LoadedQuote } from "@/lib/quote-link/server";
 import { FALLBACK_COMPANY } from "@/lib/quote-link/view";
@@ -36,6 +37,10 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
         <QuoteUnavailable company={FALLBACK_COMPANY} />
       ) : view.state === "closed" ? (
         <ClosedQuote company={view.company} />
+      ) : view.wrapup ? (
+        // Round 24: once the job is installed, the same link is their wrap-up
+        // page (the bill, how to pay, what they could add).
+        <WrapupView token={token} view={view} wrapup={view.wrapup} />
       ) : (
         <CustomerQuoteView token={token} view={view} />
       )}

@@ -12,6 +12,7 @@ import { PhotoPicker } from "@/components/leads/photo-picker";
 import { PhotoSlots } from "@/components/leads/photo-slots";
 import { SoffitCode } from "@/components/leads/soffit-code";
 import { AtAGlance, GlanceRow } from "@/components/leads/at-a-glance";
+import { invoiceGlance } from "@/lib/quotes/invoice";
 import { LeadStatusPanel } from "@/components/leads/lead-status-panel";
 import { TrackColourForm } from "@/components/leads/track-colour-form";
 import { BookLeadButton, OpenBookingSheet } from "@/components/booking/book-buttons";
@@ -225,7 +226,7 @@ export default async function LeadPage({
   ]);
   const lead = { ...row, ...contact, notes: leadNotes.notes };
   // The customer's own number, for texting the link, comes with the contact.
-  const quoteCard = quoteCardBare ? { ...quoteCardBare, customerPhone: lead.phone, installOn: lead.install_on } : null;
+  const quoteCard = quoteCardBare ? { ...quoteCardBare, customerPhone: lead.phone, installOn: lead.install_on, installed: lead.status === "installed" } : null;
   const meetings = meetingRows.map((meeting) => ({ ...meeting, lead }));
   const liveMeeting = meetings.find((meeting) => isLive(meeting.status));
   const canBook = canEdit && (lead.status === "new" || lead.status === "follow_up") && !liveMeeting;
@@ -333,6 +334,7 @@ export default async function LeadPage({
   // meeting, on their link or by Keenan), not only once Sold; Keenan can
   // change it any time, or add one once the lead has a quote.
   const installedGlance = lead.status === "installed" && lead.installed_at ? `Installed ${formatDate(lead.installed_at)}` : null;
+  const invoiceGlanceRow = isOwner && quoteOutcome?.invoice ? invoiceGlance(quoteOutcome.invoice) : null;
   const installDayShown = !installedGlance && lead.status !== "lost" && (lead.install_on !== null || (isOwner && quoteOutcome !== null));
   const everyoneGlance = liveMeeting ? everyoneDecidingLine(everyoneDecidingOf(liveMeeting.everyone_deciding)) : null;
   const quoteCards = (
@@ -541,6 +543,18 @@ export default async function LeadPage({
           ) : installDayShown ? (
             <GlanceRow label="Install day" testId="glance-install">
               <InstallDayGlance leadId={lead.id} day={lead.install_on} days={installDays} canChange={isOwner} />
+            </GlanceRow>
+          ) : null}
+          {/* Round 24: the invoice, owner only (invoices is owner-read). */}
+          {invoiceGlanceRow ? (
+            <GlanceRow label="Invoice" testId="glance-invoice">
+              <a
+                href="#quote-outcome"
+                className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+                data-paid={invoiceGlanceRow.paid}
+              >
+                {invoiceGlanceRow.text}
+              </a>
             </GlanceRow>
           ) : null}
           {everyoneGlance ? (

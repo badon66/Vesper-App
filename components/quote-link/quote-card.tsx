@@ -9,6 +9,7 @@ import { DialogPanel } from "@/components/ui/dialog-panel";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { choiceInSentence, phoneHref, quoteLinkMessage } from "@/lib/quote-link/view";
+import { wrapupMessage } from "@/lib/quote-link/wrapup";
 import { formatDateTime, formatFullDate, formatLongDay } from "@/lib/time";
 
 // Times end in "p.m.", so a sentence ending in one gets no second full stop.
@@ -50,9 +51,12 @@ export type QuoteCardProps = {
   // Round 23: the lead's install day (picked at the meeting, on their link,
   // or by Keenan), shown with their booking.
   installOn?: string | null;
+  // Round 24: once the job is installed, the same link is their wrap-up
+  // page, and the button sends it with its own text.
+  installed?: boolean;
 };
 
-export function QuoteCard({ leadId, firstName, phone, customerPhone, quote, link, installOn = null }: QuoteCardProps) {
+export function QuoteCard({ leadId, firstName, phone, customerPhone, quote, link, installOn = null, installed = false }: QuoteCardProps) {
   const [sheet, setSheet] = useState<{ link: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -71,7 +75,9 @@ export function QuoteCard({ leadId, firstName, phone, customerPhone, quote, link
       setCopied(null);
       setSheet({
         link: result.link,
-        text: quoteLinkMessage({ firstName, link: result.link, validUntil: quote?.validUntil ?? null, phone }),
+        text: installed
+          ? wrapupMessage({ firstName, link: result.link })
+          : quoteLinkMessage({ firstName, link: result.link, validUntil: quote?.validUntil ?? null, phone }),
       });
     } catch {
       setMessage("The link couldn't be made. Check your signal and try again.");
@@ -121,9 +127,11 @@ export function QuoteCard({ leadId, firstName, phone, customerPhone, quote, link
       <CardHeader>
         <CardTitle>Customer&apos;s link</CardTitle>
         <CardDescription className="text-pretty">
-          {quote
-            ? "Their own page for this quote. A change to the quote shows on the same link."
-            : "No quote yet. Edit the quote above; once it's saved, the link can go out from here."}
+          {installed
+            ? "Installed: the same link is now their wrap-up page, with their invoice, how to pay and what they could add."
+            : quote
+              ? "Their own page for this quote. A change to the quote shows on the same link."
+              : "No quote yet. Edit the quote above; once it's saved, the link can go out from here."}
         </CardDescription>
       </CardHeader>
       {quote ? (
@@ -184,9 +192,9 @@ export function QuoteCard({ leadId, firstName, phone, customerPhone, quote, link
                 </a>
               </Button>
             ) : null}
-            <Button type="button" variant={bookedNow ? "outline" : "default"} onClick={() => void openSheet()} disabled={busy}>
+            <Button type="button" variant={bookedNow ? "outline" : "default"} onClick={() => void openSheet()} disabled={busy} data-testid="send-link-button">
               <Send aria-hidden="true" />
-              Send quote link
+              {installed ? "Send wrap-up" : "Send quote link"}
             </Button>
             {link?.live ? (
               <>
@@ -217,7 +225,7 @@ export function QuoteCard({ leadId, firstName, phone, customerPhone, quote, link
       <DialogPanel
         open={sheet !== null}
         onClose={() => setSheet(null)}
-        title="Send quote link"
+        title={installed ? "Send wrap-up" : "Send quote link"}
         testId="send-quote-link"
         actions={
           <Button type="button" variant="outline" onClick={() => setSheet(null)}>

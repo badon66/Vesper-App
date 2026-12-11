@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getExtrasEnv, getPublicEnv } from "@/lib/env";
 import { PHOTO_BUCKET } from "@/lib/photos";
 import { parseLinkInstall, type LinkInstall } from "@/lib/quote-link/install";
+import { parseLinkWrapup, type LinkWrapup } from "@/lib/quote-link/wrapup";
 import {
   documentFileName,
   mainPicture,
@@ -64,6 +65,10 @@ export type LoadedQuote =
       // Round 23: their install day and Keenan's open days (null: couldn't
       // be read, so the section stays out of the way).
       install: LinkInstall | null;
+      // Round 24: once the job is installed, the same link is their wrap-up
+      // page: the invoice, how to pay and what they could add (null until
+      // then).
+      wrapup: LinkWrapup | null;
     })
   | ClosedQuote;
 
@@ -80,11 +85,13 @@ export async function loadCustomerQuote(token: string): Promise<LoadedQuote> {
   // The house's mockups (round 10): the Main and the ones for offers. If
   // the list can't be read, the old mockup slot stands in as the Main.
   // Take 3: the documents and the agreement are read at the same time.
-  const [listed, documentList, agreementRead, installRead] = await Promise.all([
+  const [listed, documentList, agreementRead, installRead, wrapupRead] = await Promise.all([
     anonymousClient().rpc("quote_link_mockups", { p_token: token }),
     anonymousClient().rpc("quote_link_documents", { p_token: token }),
     anonymousClient().rpc("quote_link_agreement", { p_token: token }),
     anonymousClient().rpc("quote_link_install", { p_token: token }),
+    // Round 24: the wrap-up's facts, live only once the lead is installed.
+    view.progress.installed ? anonymousClient().rpc("quote_link_wrapup", { p_token: token }) : Promise.resolve({ data: null, error: null }),
   ]);
   const mockups = listed.error
     ? view.mockupPath
@@ -111,11 +118,12 @@ export async function loadCustomerQuote(token: string): Promise<LoadedQuote> {
   const galleryUrls = (gallery?.data ?? []).flatMap((item) => (item.signedUrl ? [item.signedUrl] : []));
   const agreement = agreementRead.error ? null : parseLinkAgreement(agreementRead.data);
   const install = installRead.error ? null : parseLinkInstall(installRead.data);
+  const wrapup = wrapupRead.error ? null : parseLinkWrapup(wrapupRead.data);
   // Round 23: their install day is the lead's own (picked with a yes at the
   // meeting, on this link, or by Keenan); a day only looked at at the
   // table, with no yes, isn't theirs.
   const nextSteps = install ? { ...view.nextSteps, installOn: install.day } : view.nextSteps;
-  return { ...view, nextSteps, mockupUrl, pictures, galleryUrls, documents, agreement, install };
+  return { ...view, nextSteps, mockupUrl, pictures, galleryUrls, documents, agreement, install, wrapup };
 }
 
 // Each document twice: a link that opens it on the phone and one that

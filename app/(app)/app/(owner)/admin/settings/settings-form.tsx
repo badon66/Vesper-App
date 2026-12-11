@@ -304,6 +304,49 @@ export function SettingsForm({ defaults }: { defaults: SettingsFormDefaults }) {
         </CardContent>
       </Card>
 
+      {/* Round 24: Payments, for the wrap-up page and the invoice. */}
+      <Card data-testid="settings-payments">
+        <CardHeader>
+          <CardTitle>Payments</CardTitle>
+          <CardDescription>
+            Once a job is installed, the customer&apos;s link becomes their wrap-up page with
+            the invoice. These are the ways to pay it shows, each only while its switch is on.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field name="payment_terms" label="Payment terms" hint="Shown under the amount due, on the page and the invoice." errors={errors}>
+              {(p) => <Input {...p} maxLength={80} defaultValue={defaults.payment_terms} />}
+            </Field>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <Switch id="settings-payment_etransfer_on" name="payment_etransfer_on" defaultChecked={defaults.payment_etransfer_on} />
+              <Label htmlFor="settings-payment_etransfer_on">Interac e-Transfer</Label>
+            </div>
+            <Field name="payment_etransfer_email" label="Send e-Transfers to" hint="The customer is told to put their invoice number in the message." errors={errors}>
+              {(p) => <Input {...p} type="email" inputMode="email" autoComplete="off" maxLength={120} defaultValue={defaults.payment_etransfer_email} />}
+            </Field>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <Switch id="settings-payment_cheque_on" name="payment_cheque_on" defaultChecked={defaults.payment_cheque_on} />
+              <Label htmlFor="settings-payment_cheque_on">Cheque</Label>
+            </div>
+            <Field name="payment_cheque_payable_to" label="Cheques payable to" errors={errors}>
+              {(p) => <Input {...p} maxLength={80} defaultValue={defaults.payment_cheque_payable_to} />}
+            </Field>
+          </div>
+          <div className="flex items-center gap-3">
+            <Switch id="settings-payment_cash_on" name="payment_cash_on" defaultChecked={defaults.payment_cash_on} />
+            <Label htmlFor="settings-payment_cash_on">Cash</Label>
+          </div>
+          <p className="-mt-2 text-sm text-muted-foreground">
+            Cash reads &ldquo;Hand it to Keenan and he&apos;ll give you a receipt.&rdquo;
+          </p>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Customer quote page</CardTitle>

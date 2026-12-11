@@ -8,6 +8,8 @@ import { anonymousClient } from "@/lib/quote-link/server";
 import { customOption, offerChoice, parseCustomerQuote, TOKEN_PATTERN } from "@/lib/quote-link/view";
 import { screenTotal } from "@/lib/pricing";
 import { CUSTOMER_OFFER_ID } from "@/lib/quotes/offers";
+import { ADD_ON_WORDS } from "@/lib/quote-link/wrapup";
+import { runName } from "@/lib/quote-link/view";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 
 // The customer's page writes (2026-11-02; round 9, options). Anyone holding
@@ -299,4 +301,53 @@ export async function pickInstallDay(value: string, day: string): Promise<PickDa
     }).catch(() => undefined);
   }
   return { ok: true, day: picked.day ?? d.data };
+}
+
+// ---------------------------------------------------------------- the wrap-up (round 24)
+
+export type AskAddOnResult =
+  | { ok: true; preview?: boolean }
+  | { ok: false; code: "closed" | "nothing" | "failed"; message: string };
+
+const addOnPositions = z.array(z.number().int().min(0).max(199)).min(1).max(60);
+
+// Ask Keenan about adding this: records the lines they ticked on the
+// lead's timeline (their names and feet, never a price) and tells Keenan.
+// It never changes their bill or their quote. The database keeps only
+// lines Keenan measured that their option didn't cover.
+export async function askAddOn(value: string, picked: number[]): Promise<AskAddOnResult> {
+  const t = token.safeParse(value);
+  const p = addOnPositions.safeParse(picked);
+  if (!t.success) return { ok: false, code: "failed", message: FAILED };
+  if (!p.success) return { ok: false, code: "nothing", message: "Tick a line first." };
+  if (await signedInMember()) return { ok: true, preview: true };
+  const { data, error } = await anonymousClient().rpc("quote_link_ask_add_on", { p_token: t.data, p_runs: p.data });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) return { ok: false, code: "failed", message: FAILED };
+  const result = data as { ok?: boolean; state?: string; positions?: unknown; name?: string; lead_id?: string; targets?: unknown };
+  if (result.ok !== true) {
+    if (result.state === "nothing") return { ok: false, code: "nothing", message: "Those lines are already part of your install." };
+    return { ok: false, code: "closed", message: CLOSED };
+  }
+  // Keenan's push: the lines by the names the quote editor shows.
+  const view = parseCustomerQuote((await anonymousClient().rpc("quote_for_customer", { p_token: t.data })).data);
+  const names =
+    view.state === "live" && Array.isArray(result.positions)
+      ? result.positions
+          .filter((at): at is number => typeof at === "number" && at >= 0 && at < view.quote.runs.length)
+          .map((at) => runName(view.quote.runs[at], at))
+      : [];
+  const targets = Array.isArray(result.targets)
+    ? result.targets.filter((target): target is { id: string; sealed: string } => typeof target === "object" && target !== null && typeof (target as { id?: unknown }).id === "string" && typeof (target as { sealed?: unknown }).sealed === "string")
+    : [];
+  if (targets.length > 0 && result.lead_id) {
+    const who = (result.name ?? "").trim() || "A customer";
+    const what = names.length > 0 ? names.join(", ") : "more lights";
+    await sendPush(targets, {
+      title: ADD_ON_WORDS.pushTitle,
+      body: `${who} asked about adding ${what}.`,
+      url: `/app/leads/${result.lead_id}`,
+      tag: `add-on-${result.lead_id}`,
+    }).catch(() => undefined);
+  }
+  return { ok: true };
 }

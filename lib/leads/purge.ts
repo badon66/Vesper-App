@@ -74,6 +74,10 @@ async function removeLeadForGood(admin: Admin, leadId: string, cutoff: string): 
   // Then the rows, children before parents.
   const steps: (() => PromiseLike<{ error: unknown }>)[] = [
     () => admin.from("earnings").delete().eq("lead_id", leadId),
+    // Round 24: the invoice goes with the lead (a paid one blocked the
+    // delete above through its earnings only; the invoice itself is a bill
+    // for a job that is gone with the lead).
+    () => admin.from("invoices").delete().eq("lead_id", leadId),
     () => admin.from("quote_revisions").delete().eq("lead_id", leadId),
     () => admin.from("agreement_signatures").delete().eq("lead_id", leadId),
     () => admin.from("lead_link_documents").delete().eq("lead_id", leadId),

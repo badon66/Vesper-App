@@ -13,6 +13,7 @@ import {
   type CommissionRow,
 } from "@/lib/quotes/outcome-card";
 import { createClient } from "@/lib/supabase/server";
+import { isPaidMethod } from "@/lib/quotes/invoice";
 
 // The facts for Keenan's outcome card on the lead page (round 8,
 // 2026-11-09). Owner only: the page loads it only for the owner, never
@@ -43,6 +44,7 @@ export async function loadQuoteOutcome(supabase: Client, lead: LeadForOutcome): 
     { data: receiverRow },
     { data: planned },
     { data: visit },
+    { data: invoiceRow },
     receiverNames,
   ] = await Promise.all([
     supabase
@@ -74,6 +76,8 @@ export async function loadQuoteOutcome(supabase: Client, lead: LeadForOutcome): 
     supabase.from("leads").select("install_on").eq("id", lead.id).maybeSingle(),
     // Round 17: the site visit, step 3 of Where you're at on their link.
     supabase.from("lead_site_visits").select("visit_on, done_at").eq("lead_id", lead.id).maybeSingle(),
+    // Round 24: the invoice, once the job is installed (owner only).
+    supabase.from("invoices").select("number, issued_on, paid_on, paid_method, paid_note").eq("lead_id", lead.id).maybeSingle(),
     // The setter's name, asked for with the rest (round 13).
     namesById(supabase, [receiverId]),
   ]);
@@ -123,6 +127,16 @@ export async function loadQuoteOutcome(supabase: Client, lead: LeadForOutcome): 
     meetingInstallOn: quote.meeting_install_on,
     installedAt: lead.installed_at,
     siteVisit: { on: visit?.visit_on ?? null, doneAt: visit?.done_at ?? null },
+    invoice:
+      invoiceRow && invoiceRow.issued_on
+        ? {
+            number: invoiceRow.number,
+            issuedOn: invoiceRow.issued_on,
+            paidOn: invoiceRow.paid_on,
+            paidMethod: isPaidMethod(invoiceRow.paid_method) ? invoiceRow.paid_method : null,
+            paidNote: invoiceRow.paid_note,
+          }
+        : null,
     quote: {
       id: quote.id,
       status: quote.status,
