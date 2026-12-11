@@ -29,6 +29,7 @@ export type Database = {
           signed_at: string
           signer_name: string
         }
+        ComputedFields: never
         Insert: {
           agreement_text: string
           id?: string
@@ -87,6 +88,7 @@ export type Database = {
           created_by: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -120,6 +122,7 @@ export type Database = {
           removed_at: string | null
           removed_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -181,6 +184,7 @@ export type Database = {
           sort: number
           thumb_path: string | null
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           created_at?: string
@@ -235,6 +239,7 @@ export type Database = {
           type: Database["public"]["Enums"]["earning_type"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           base_amount?: number | null
@@ -313,6 +318,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day: string
@@ -339,6 +345,74 @@ export type Database = {
           },
         ]
       }
+      invoices: {
+        Row: {
+          created_at: string
+          id: string
+          issued_on: string | null
+          lead_id: string
+          number: string
+          paid_at: string | null
+          paid_by: string | null
+          paid_method: string | null
+          paid_note: string | null
+          paid_on: string | null
+          quote_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          issued_on?: string | null
+          lead_id: string
+          number: string
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_method?: string | null
+          paid_note?: string | null
+          paid_on?: string | null
+          quote_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          issued_on?: string | null
+          lead_id?: string
+          number?: string
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_method?: string | null
+          paid_note?: string | null
+          paid_on?: string | null
+          quote_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_paid_by_fkey"
+            columns: ["paid_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       knock_sessions: {
         Row: {
           conversations: number
@@ -354,6 +428,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           conversations?: number
           created_at?: string
@@ -403,6 +478,7 @@ export type Database = {
           to_status: Database["public"]["Enums"]["lead_status"] | null
           type: Database["public"]["Enums"]["event_type"]
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string
@@ -453,6 +529,7 @@ export type Database = {
           size_bytes: number | null
           storage_path: string | null
         }
+        ComputedFields: never
         Insert: {
           content_type?: string | null
           created_at?: string
@@ -508,6 +585,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           agreement_to_sign?: boolean
           lead_id: string
@@ -553,6 +631,7 @@ export type Database = {
           removed_at: string | null
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -603,6 +682,7 @@ export type Database = {
           slot: Database["public"]["Enums"]["photo_slot"] | null
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           created_at?: string
@@ -646,6 +726,7 @@ export type Database = {
           updated_by: string | null
           visit_on: string | null
         }
+        ComputedFields: never
         Insert: {
           done_at?: string | null
           lead_id: string
@@ -744,6 +825,7 @@ export type Database = {
           updated_at: string
           wants_price: boolean | null
         }
+        ComputedFields: never
         Insert: {
           address_line: string
           address_to_come?: boolean
@@ -786,7 +868,7 @@ export type Database = {
           notes?: string | null
           owns_home?: boolean | null
           phone?: string | null
-          phone_saved?: boolean | null
+          phone_saved?: never
           place_id?: string | null
           position_accuracy_m?: number | null
           position_source?:
@@ -852,7 +934,7 @@ export type Database = {
           notes?: string | null
           owns_home?: boolean | null
           phone?: string | null
-          phone_saved?: boolean | null
+          phone_saved?: never
           place_id?: string | null
           position_accuracy_m?: number | null
           position_source?:
@@ -947,6 +1029,7 @@ export type Database = {
           size_bytes: number
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           content_type: string
           created_at?: string
@@ -1002,6 +1085,7 @@ export type Database = {
           status: Database["public"]["Enums"]["meeting_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booked_by: string
           confirmed_at?: string | null
@@ -1103,6 +1187,7 @@ export type Database = {
           slot: string
           why: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1140,6 +1225,7 @@ export type Database = {
           updated_at: string
           welcome_done_at: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -1177,6 +1263,7 @@ export type Database = {
           removed_at: string | null
           sealed: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           endpoint_hash: string
@@ -1230,6 +1317,7 @@ export type Database = {
           updated_at: string
           view_count: number
         }
+        ComputedFields: never
         Insert: {
           booked_at?: string | null
           booked_offer?: string | null
@@ -1309,6 +1397,7 @@ export type Database = {
           total_after: number
           total_before: number
         }
+        ComputedFields: never
         Insert: {
           changes?: Json
           id?: string
@@ -1402,7 +1491,10 @@ export type Database = {
           upper_access_fee: number | null
           upper_gable_access_fee: number | null
           valid_until: string | null
+          quote_offers_clean: Json | null
+          quote_offers_shown: Json | null
         }
+        ComputedFields: "quote_offers_clean" | "quote_offers_shown"
         Insert: {
           accepted_at?: string | null
           accepted_boxes?: number | null
@@ -1530,6 +1622,7 @@ export type Database = {
           code: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           name: string
@@ -1554,6 +1647,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           dusk_brightness: number
           lead_id: string
@@ -1645,6 +1739,12 @@ export type Database = {
           min_job_total: number | null
           neighbour_discount: number
           not_qualified_reasons: string[]
+          payment_cash_on: boolean
+          payment_cheque_on: boolean
+          payment_cheque_payable_to: string
+          payment_etransfer_email: string
+          payment_etransfer_on: boolean
+          payment_terms: string
           presentation: Json
           price_hold_days: number
           price_per_ft: number
@@ -1662,6 +1762,7 @@ export type Database = {
           upper_gable_access_fee: number | null
           warranty_text: string
         }
+        ComputedFields: never
         Insert: {
           agreement_text?: string | null
           black_friday_kind?: string | null
@@ -1709,6 +1810,12 @@ export type Database = {
           min_job_total?: number | null
           neighbour_discount?: number
           not_qualified_reasons?: string[]
+          payment_cash_on?: boolean
+          payment_cheque_on?: boolean
+          payment_cheque_payable_to?: string
+          payment_etransfer_email?: string
+          payment_etransfer_on?: boolean
+          payment_terms?: string
           presentation: Json
           price_hold_days?: number
           price_per_ft?: number
@@ -1773,6 +1880,12 @@ export type Database = {
           min_job_total?: number | null
           neighbour_discount?: number
           not_qualified_reasons?: string[]
+          payment_cash_on?: boolean
+          payment_cheque_on?: boolean
+          payment_cheque_payable_to?: string
+          payment_etransfer_email?: string
+          payment_etransfer_on?: boolean
+          payment_terms?: string
           presentation?: Json
           price_hold_days?: number
           price_per_ft?: number
@@ -1813,6 +1926,7 @@ export type Database = {
           renewed_at: string
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           holder_id: string
@@ -1880,6 +1994,7 @@ export type Database = {
           removed_by: string | null
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1936,6 +2051,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -1974,6 +2090,7 @@ export type Database = {
           lead_id: string | null
           phone: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       lead_notes: {
@@ -1984,6 +2101,7 @@ export type Database = {
           lead_id: string | null
           notes: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       profile_names: {
@@ -1991,6 +2109,7 @@ export type Database = {
           full_name: string | null
           id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       profiles_public: {
@@ -1999,6 +2118,7 @@ export type Database = {
           id: string | null
           role: Database["public"]["Enums"]["user_role"] | null
         }
+        ComputedFields: never
         Relationships: []
       }
       settings_public: {
@@ -2018,11 +2138,12 @@ export type Database = {
           step_note_at_door: string | null
           step_note_book: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
-      acts_as_owner: { Args: never; Returns: boolean }
+      acts_as_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       add_time_block: {
         Args: {
           p_ends_at: string
@@ -2032,7 +2153,7 @@ export type Database = {
         }
         Returns: string
       }
-      ai_polish_take: { Args: never; Returns: Json }
+      ai_polish_take: { Args: Record<PropertyKey, never>; Returns: Json }
       book_meeting: {
         Args: {
           p_everyone_deciding_present: boolean
@@ -2076,7 +2197,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      calgary_tomorrow: { Args: never; Returns: string }
+      calgary_tomorrow: { Args: Record<PropertyKey, never>; Returns: string }
       cancel_meeting: {
         Args: { p_meeting_id: string; p_note?: string }
         Returns: undefined
@@ -2090,13 +2211,16 @@ export type Database = {
         }
         Returns: undefined
       }
-      close_my_stale_knock_sessions: { Args: never; Returns: number }
+      close_my_stale_knock_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       confirm_meeting: {
         Args: { p_confirmed?: boolean; p_meeting: string }
         Returns: string
       }
       current_user_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
       }
       day_schedule_preview: {
@@ -2110,14 +2234,20 @@ export type Database = {
         }
         Returns: Json
       }
-      default_meeting_host: { Args: never; Returns: string }
-      deleted_leads: { Args: never; Returns: Json }
-      end_open_knock_sessions: { Args: never; Returns: number }
+      default_meeting_host: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      deleted_leads: { Args: Record<PropertyKey, never>; Returns: Json }
+      end_open_knock_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       end_user_sessions: { Args: { target_user: string }; Returns: number }
       everyone_deciding_of: { Args: { p_lead: string }; Returns: string }
-      extend_hold: { Args: never; Returns: Json }
-      finish_welcome: { Args: never; Returns: string }
-      hold_grace: { Args: never; Returns: string }
+      extend_hold: { Args: Record<PropertyKey, never>; Returns: Json }
+      finish_welcome: { Args: Record<PropertyKey, never>; Returns: string }
+      hold_grace: { Args: Record<PropertyKey, never>; Returns: string }
       hold_slot: {
         Args: {
           p_host?: string
@@ -2127,13 +2257,23 @@ export type Database = {
         }
         Returns: Json
       }
-      hold_status: { Args: never; Returns: Json }
+      hold_status: { Args: Record<PropertyKey, never>; Returns: Json }
       install_day_set: {
         Args: { p_by?: string; p_day: string; p_lead: string }
         Returns: Json
       }
-      is_owner: { Args: never; Returns: boolean }
-      is_sales_side: { Args: never; Returns: boolean }
+      invoice_mark_paid: {
+        Args: {
+          p_lead: string
+          p_method: string
+          p_note?: string
+          p_on: string
+        }
+        Returns: Json
+      }
+      invoice_undo_paid: { Args: { p_lead: string }; Returns: Json }
+      is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_sales_side: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_template_slot:
         | { Args: { p_starts_at: string }; Returns: boolean }
         | { Args: { p_host: string; p_starts_at: string }; Returns: boolean }
@@ -2208,6 +2348,10 @@ export type Database = {
         Returns: number
       }
       quote_link_agreement: { Args: { p_token: string }; Returns: Json }
+      quote_link_ask_add_on: {
+        Args: { p_runs: number[]; p_token: string }
+        Returns: Json
+      }
       quote_link_book: {
         Args: { p_positions: number[]; p_token: string }
         Returns: Json
@@ -2343,14 +2487,25 @@ export type Database = {
       }
       quote_link_signed_copy: { Args: { p_token: string }; Returns: Json }
       quote_link_visit: { Args: { p_token: string }; Returns: boolean }
+      quote_link_wrapup: { Args: { p_token: string }; Returns: Json }
       quote_mockup_signable: { Args: { p_name: string }; Returns: boolean }
       quote_offers_clean: {
-        Args: { p_quote: Database["public"]["Tables"]["quotes"]["Row"] }
+        Args: {
+          p_quote: Omit<
+            Database["public"]["Tables"]["quotes"]["Row"],
+            Database["public"]["Tables"]["quotes"]["ComputedFields"]
+          >
+        }
         Returns: Json
       }
       quote_offers_one_shown: { Args: { p_offers: Json }; Returns: boolean }
       quote_offers_shown: {
-        Args: { p_quote: Database["public"]["Tables"]["quotes"]["Row"] }
+        Args: {
+          p_quote: Omit<
+            Database["public"]["Tables"]["quotes"]["Row"],
+            Database["public"]["Tables"]["quotes"]["ComputedFields"]
+          >
+        }
         Returns: Json
       }
       quote_revise: {
@@ -2364,13 +2519,13 @@ export type Database = {
         Returns: Json
       }
       quote_undo_acceptance: { Args: { p_quote: string }; Returns: undefined }
-      release_hold: { Args: never; Returns: undefined }
+      release_hold: { Args: Record<PropertyKey, never>; Returns: undefined }
       release_lapsed_holds: {
         Args: { p_host: string; p_starts_at: string }
         Returns: undefined
       }
       remove_time_block: { Args: { p_block_id: string }; Returns: undefined }
-      renew_hold: { Args: never; Returns: Json }
+      renew_hold: { Args: Record<PropertyKey, never>; Returns: Json }
       reset_welcome: { Args: { p_profile_id: string }; Returns: boolean }
       resolve_meeting_host: { Args: { p_host: string }; Returns: string }
       revoke_quote_link: { Args: { p_lead_id: string }; Returns: boolean }
@@ -2477,6 +2632,10 @@ export type Database = {
         | "install_day_picked"
         | "install_day_changed"
         | "install_day_cleared"
+        | "invoice_issued"
+        | "invoice_paid"
+        | "invoice_paid_undone"
+        | "add_on_asked"
       hot_button:
         | "no_ladders"
         | "up_for_christmas"
@@ -2701,6 +2860,10 @@ export const Constants = {
         "install_day_picked",
         "install_day_changed",
         "install_day_cleared",
+        "invoice_issued",
+        "invoice_paid",
+        "invoice_paid_undone",
+        "add_on_asked",
       ],
       hot_button: [
         "no_ladders",
