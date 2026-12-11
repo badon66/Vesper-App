@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   // routes that make it.
   outputFileTracingIncludes: {
     "/q/[token]/agreement": ["./public/brand/vesper-logo-navy.png"],
+    "/q/[token]/invoice": ["./public/brand/vesper-logo-navy.png"],
     "/app/leads/[id]/agreements/[signature]": ["./public/brand/vesper-logo-navy.png"],
   },
   // People and Settings moved into Admin, and the owner's Home became the

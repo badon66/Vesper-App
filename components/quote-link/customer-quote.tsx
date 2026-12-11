@@ -907,29 +907,29 @@ function AgreedQuote({ token, view }: { token: string; view: View }) {
 // centred column at a reading width, in the phone's order. Both wrappers
 // are display: contents on a phone, so phones keep the single column
 // exactly as it was. With no picture, one reading column.
-const LAPTOP_PAGE = "lg:max-w-6xl lg:px-6 2xl:max-w-7xl";
-const LAPTOP_SINGLE = "lg:max-w-2xl";
-const LAPTOP_TOP =
+export const LAPTOP_PAGE = "lg:max-w-6xl lg:px-6 2xl:max-w-7xl";
+export const LAPTOP_SINGLE = "lg:max-w-2xl";
+export const LAPTOP_TOP =
   "contents lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-x-12 xl:gap-x-20 lg:[grid-template-areas:'pic_head'_'pic_opts']";
-const LAPTOP_BELOW = "contents lg:mx-auto lg:mt-6 lg:flex lg:w-full lg:max-w-2xl lg:flex-col";
-const AREA = {
+export const LAPTOP_BELOW = "contents lg:mx-auto lg:mt-6 lg:flex lg:w-full lg:max-w-2xl lg:flex-col";
+export const AREA = {
   // Sticky only where the whole picture fits on the screen.
   pic: "lg:[grid-area:pic] lg:mt-10 [@media(min-width:1024px)_and_(min-height:760px)]:sticky [@media(min-width:1024px)_and_(min-height:760px)]:top-6",
   head: "lg:[grid-area:head] lg:pt-4",
   opts: "lg:[grid-area:opts]",
 };
 
-function Greeting({ firstName, headingRef }: { firstName: string; headingRef?: React.Ref<HTMLHeadingElement> }) {
+export function Greeting({ firstName, headingRef, text }: { firstName: string; headingRef?: React.Ref<HTMLHeadingElement>; text?: string }) {
   return (
     <h1 id="quote-for" ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-balance outline-none lg:text-3xl">
-      {firstName.trim() ? `${firstName.trim()}, here’s your quote` : "Here’s your quote"}
+      {text ?? (firstName.trim() ? `${firstName.trim()}, here’s your quote` : "Here’s your quote")}
     </h1>
   );
 }
 
 // A total as a customer reads it: "$3,450" with a small "+ GST" while GST
 // is on. It changes at once with the option; it never counts.
-function Money({ subtotal, gstEnabled }: { subtotal: number; gstEnabled: boolean }) {
+export function Money({ subtotal, gstEnabled }: { subtotal: number; gstEnabled: boolean }) {
   return (
     <span className="tabular-nums">
       {formatMoney(subtotal)}
@@ -1182,7 +1182,7 @@ function WhatWeNeed({ text, variant }: { text: string; variant: "row" | "inline"
   );
 }
 
-function Warranty({ warranty, serviceCallFee }: { warranty: string; serviceCallFee: number | null }) {
+export function Warranty({ warranty, serviceCallFee }: { warranty: string; serviceCallFee: number | null }) {
   if (!warranty.trim()) return null;
   return (
     <Disclosure title="Warranty" testId="quote-warranty">
@@ -1207,7 +1207,7 @@ function Warranty({ warranty, serviceCallFee }: { warranty: string; serviceCallF
   );
 }
 
-function Footer({ company }: { company: CustomerQuote["company"] }) {
+export function Footer({ company }: { company: CustomerQuote["company"] }) {
   return (
     <footer className="mt-10 flex flex-col gap-1 px-5 text-sm text-pretty text-muted-foreground" data-testid="quote-footer">
       <p className="font-semibold text-foreground">{company.name}</p>
@@ -1346,7 +1346,7 @@ function Breakdown({
 
 // A sum inside the breakdown: a hairline above and a quiet label, so nobody
 // adding the column counts it as one more line.
-function SumRow({ label, amount, testId }: { label: string; amount: string; testId?: string }) {
+export function SumRow({ label, amount, testId }: { label: string; amount: string; testId?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-t border-b border-t-navy/40 py-2.5" data-testid={testId}>
       <dt className="text-muted-foreground">{label}</dt>
@@ -1355,7 +1355,7 @@ function SumRow({ label, amount, testId }: { label: string; amount: string; test
   );
 }
 
-function LineRow({ label, detail, amount }: { label: string; detail?: string | null; amount: string }) {
+export function LineRow({ label, detail, amount }: { label: string; detail?: string | null; amount: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b py-2.5">
       <dt className="min-w-0">
@@ -1404,7 +1404,7 @@ function PartsExplained() {
 // option on screen and its price, "Full wrap, $5,136", following what they
 // pick (Build your own and a Black Friday price included); a phone's bar
 // stays as it is.
-function BookBar({
+export function BookBar({
   callHref,
   textHref,
   canBook,
@@ -1726,7 +1726,7 @@ function SeeItOnYourHouse({
 // mockup, else the Main, else nothing, and the offers take the room. The
 // Main standing in for an option that leaves runs out says it shows every
 // run. Keyed by its address, so a new picture starts fresh.
-function OptionPicture({
+export function OptionPicture({
   pictures,
   offerId,
   name,
