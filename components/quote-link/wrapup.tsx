@@ -36,6 +36,7 @@ import {
   type LinkWrapup,
 } from "@/lib/quote-link/wrapup";
 import { formatFullDate } from "@/lib/time";
+import { thanksName } from "@/lib/quote-link/wrapup";
 import { cn } from "@/lib/utils";
 
 // The wrap-up page (round 24, Keenan, 2026-12-10): once the job is marked
@@ -548,7 +549,7 @@ function PrintInvoice({ invoice }: { invoice: Invoice }) {
             ) : null}
           </div>
         )}
-        <p className="mt-6 text-[9.5pt] text-muted-foreground">Your 10-year warranty started on {invoice.warrantyStart}. Thank you for choosing {invoice.company.name}.</p>
+        <p className="mt-6 text-[9.5pt] text-muted-foreground">Your 10-year warranty started on {invoice.warrantyStart}. Thank you for choosing {thanksName(invoice.company.name)}.</p>
       </div>
     </div>
   );

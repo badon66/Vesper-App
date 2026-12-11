@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { paidLine, type Invoice } from "@/lib/quote-link/wrapup";
+import { paidLine, pdfText, thanksName, type Invoice } from "@/lib/quote-link/wrapup";
 
 // The invoice as a one-page PDF (round 24, Keenan, 2026-12-10). White, with
 // navy and gold, like every document Vesper prints (CLAUDE.md). Made from
@@ -103,8 +103,8 @@ function InvoiceDocument({ invoice, logoSrc }: { invoice: Invoice; logoSrc: stri
                 {item.detail ? <Text style={[styles.muted, { fontSize: 9 }]}>{item.detail}</Text> : null}
               </View>
               <Text style={styles.qty}>{item.quantity}</Text>
-              <Text style={styles.price}>{item.price}</Text>
-              <Text style={styles.amount}>{item.amount}</Text>
+              <Text style={styles.price}>{pdfText(item.price)}</Text>
+              <Text style={styles.amount}>{pdfText(item.amount)}</Text>
             </View>
           ))}
           <View style={styles.sums}>
@@ -147,7 +147,7 @@ function InvoiceDocument({ invoice, logoSrc }: { invoice: Invoice; logoSrc: stri
             </>
           )}
           <Text style={[styles.muted, { marginTop: 12, fontSize: 9 }]}>
-            Your 10-year warranty started on {invoice.warrantyStart}. Thank you for choosing {invoice.company.name}.
+            Your 10-year warranty started on {invoice.warrantyStart}. Thank you for choosing {thanksName(invoice.company.name)}.
           </Text>
         </View>
 

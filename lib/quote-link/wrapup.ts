@@ -144,6 +144,13 @@ export type InvoiceItem = {
 
 const dollars = (amount: number) => (amount < 0 ? `−${formatMoney(-amount)}` : formatMoney(amount));
 
+// The PDF's Helvetica has no minus sign (U+2212), so a discount prints with
+// a plain hyphen there.
+export const pdfText = (text: string) => text.replace(/\u2212/g, "-");
+
+// "Thank you for choosing Vesper Lighting, Inc." without a second period.
+export const thanksName = (name: string) => name.trim().replace(/\.$/, "");
+
 // A rate in a line's words: "165 ft at $24 a foot" gives 24.
 const rateIn = (detail: string | null): number | null => {
   const match = detail?.match(/at \$([\d,]+(?:\.\d+)?) a foot/);
