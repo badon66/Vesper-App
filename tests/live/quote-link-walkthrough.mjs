@@ -34,7 +34,7 @@
 // as the old-quote case and prices exactly as before.
 import http from "node:http";
 import { randomBytes } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -1281,6 +1281,152 @@ try {
   await agreedPage.screenshot({ path: `${out}/ql-phone-agreed.png`, fullPage: true });
   await agreedContext.close();
 
+  // ---------------------------------------------------------------- round 24: the wrap-up page
+  // Keenan marks the job Installed (the service role stands in for his
+  // Outcome card): the same link becomes their wrap-up page, with the
+  // invoice, how to pay, and Add more.
+  const installedOn = calgaryToday();
+  const installed = await admin.rpc("lead_mark_installed", { p_lead: leadId, p_on: installedOn });
+  if (installed.error) throw new Error(`mark installed: ${installed.error.message}`);
+  const { data: invoiceRow } = await admin.from("invoices").select("number, issued_on, paid_on").eq("lead_id", leadId).single();
+  check(
+    "marking the job Installed issues the next invoice number, dated the install day, once",
+    /^VL-1\d{3,}$/.test(invoiceRow?.number ?? "") && invoiceRow?.number !== "VL-1001" && invoiceRow?.issued_on === installedOn && invoiceRow?.paid_on === null,
+    JSON.stringify(invoiceRow),
+  );
+  const wrapContext = await browser.newContext(phone);
+  const wrapPage = await wrapContext.newPage();
+  await wrapPage.goto(quoteUrl);
+  await settle(wrapPage);
+  await wrapPage.getByTestId("quote-wrapup").waitFor({ timeout: 30000 });
+  const wrapText = flat(await wrapPage.locator("body").innerText());
+  const wrapTracker = await trackerOf(wrapPage);
+  const wrapLong = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(`${installedOn}T12:00:00Z`));
+  check(
+    "the wrap-up opens on Your install: two tabs, no Christmas banner, the tracker's four steps done, a thank-you with their name and their package",
+    (await wrapPage.getByTestId("wrapup-tabs").count()) === 1 &&
+      (await wrapPage.getByTestId("wrapup-tab-install").getAttribute("aria-selected")) === "true" &&
+      (await wrapPage.getByTestId("quote-christmas").count()) === 0 &&
+      wrapTracker.steps === "meeting:done choose:done visit:done install:done" &&
+      wrapText.includes(`Thank you, ${TEST_LEAD}`) &&
+      (await totalOf(wrapPage, "wrapup-package")).includes("Main floor") &&
+      (await wrapPage.getByTestId("quote-agreed").count()) === 0 &&
+      (await wrapPage.getByRole("button", { name: /Book my install/ }).count()) === 0,
+    `${JSON.stringify(wrapTracker)} | ${wrapText.slice(0, 240)}`,
+  );
+  const wrapLines = await openLines(wrapPage).catch(() => null);
+  check(
+    "What was installed is the quote's breakdown and its total equals the accepted total; Amount due is the same, with the terms, the invoice number and its date",
+    (await totalOf(wrapPage, "line-total")).endsWith("$2,633") &&
+      (await totalOf(wrapPage, "wrapup-amount-due")) === "$2,633" &&
+      (await wrapPage.getByTestId("wrapup-due").getAttribute("data-paid")) === "false" &&
+      (await totalOf(wrapPage, "wrapup-terms")) === "Due on receipt" &&
+      (await totalOf(wrapPage, "wrapup-invoice-number")) === `Invoice ${invoiceRow?.number}, ${wrapLong}` &&
+      (await wrapPage.getByTestId("quote-lines").locator(".quote-row").count()) >= 2,
+    `${await totalOf(wrapPage, "line-total")} | ${await totalOf(wrapPage, "wrapup-amount-due")} | ${await totalOf(wrapPage, "wrapup-invoice-number")} | ${wrapLines}`,
+  );
+  const payWays = await wrapPage.getByTestId("wrapup-pay-way").evaluateAll((items) => items.map((item) => `${item.getAttribute("data-way")}: ${item.innerText.replace(/\s+/g, " ").trim()}`));
+  check(
+    "How to pay lists e-Transfer with the invoice number, cheque and cash, and the warranty line names the install date",
+    payWays.length === 3 &&
+      payWays[0].startsWith("etransfer:") &&
+      payWays[0].includes(`(${invoiceRow?.number})`) &&
+      payWays[1].startsWith("cheque: Cheque Payable to") &&
+      payWays[2].includes("Hand it to Keenan") &&
+      (await totalOf(wrapPage, "wrapup-warranty-start")) === `Your 10-year warranty started on ${wrapLong}.`,
+    JSON.stringify(payWays),
+  );
+  // The invoice PDF, fetched with the page's own cookies-free request.
+  const downloadHref = await wrapPage.getByTestId("wrapup-download").getAttribute("href");
+  const pdfResponse = await wrapPage.request.get(`${base}${downloadHref}`);
+  const pdfBytes = await pdfResponse.body();
+  check(
+    "Download invoice is a PDF, one page, served privately",
+    pdfResponse.status() === 200 &&
+      (pdfResponse.headers()["content-type"] ?? "").startsWith("application/pdf") &&
+      pdfBytes.subarray(0, 4).toString() === "%PDF" &&
+      (pdfBytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length === 1 &&
+      (pdfResponse.headers()["cache-control"] ?? "").includes("no-store") &&
+      (pdfResponse.headers()["x-robots-tag"] ?? "").includes("noindex"),
+    `${pdfResponse.status()} ${pdfResponse.headers()["content-type"]} ${pdfBytes.length} bytes`,
+  );
+  await writeFile(`${out}/ql-invoice.pdf`, pdfBytes);
+  const wrapWidth = await wrapPage.evaluate(() => document.documentElement.scrollWidth);
+  check("Your install never scrolls sideways on a phone", wrapWidth <= 390, `${wrapWidth}px`);
+  await wrapPage.screenshot({ path: `${out}/ql-phone-wrapup.png`, fullPage: true });
+
+  // Add more: the lines they didn't get (Main floor left out Front upper
+  // and Garage), at today's price, ticked into a total, then asked about.
+  await wrapPage.getByTestId("wrapup-tab-add").click();
+  await wrapPage.getByTestId("add-on-lines").waitFor({ timeout: 10000 });
+  const addOnNames = await wrapPage.getByTestId("add-on-name").allInnerTexts();
+  const addOnPrices = await wrapPage.getByTestId("add-on-price").allInnerTexts();
+  const { data: todays } = await admin.from("settings").select("price_per_ft").eq("id", 1).single();
+  const perFt = Number(todays?.price_per_ft ?? 24);
+  // Main floor covers Front and Garage; Front upper (52 ft) and Left gable (22 ft) are left.
+  const expectedPrices = { "Front upper": `52 ft, $${(52 * perFt).toLocaleString("en-CA")}`, "Left gable": `22 ft, $${(22 * perFt).toLocaleString("en-CA")}` };
+  check(
+    "Add more lists each measured line they didn't get by its own name, with its feet and today's price, and nothing they bought",
+    addOnNames.length === 2 &&
+      addOnNames.every((name) => name in expectedPrices) &&
+      addOnPrices.map((p) => p.replace(/\s+/g, " ").trim()).join("|") === addOnNames.map((name) => expectedPrices[name]).join("|") &&
+      !addOnNames.includes("Front") &&
+      (await wrapPage.getByTestId("add-on-ask").isDisabled()),
+    `${JSON.stringify(addOnNames)} ${JSON.stringify(addOnPrices)}`,
+  );
+  await wrapPage.getByTestId("add-on-line").filter({ hasText: "Front upper" }).click();
+  await wrapPage.waitForTimeout(200);
+  const addOnTotalText = await totalOf(wrapPage, "add-on-total");
+  const upperAccessShown = flat(await wrapPage.getByTestId("add-on-total-box").innerText()).includes("Upper roof access");
+  const { data: fees } = await admin.from("settings").select("upper_access_fee").eq("id", 1).single();
+  const expectedAddOn = 52 * perFt + Number(fees?.upper_access_fee ?? 0);
+  check(
+    "ticking an upper line shows the add-on total with upper access and no second controller",
+    addOnTotalText.startsWith(`$${expectedAddOn.toLocaleString("en-CA")}`) &&
+      upperAccessShown &&
+      !flat(await wrapPage.getByTestId("add-on-total-box").innerText()).includes("controller") &&
+      (await totalOf(wrapPage, "add-on-confirmed")) === "Prices are confirmed by Keenan before any work.",
+    `${addOnTotalText} upper:${upperAccessShown}`,
+  );
+  await wrapPage.screenshot({ path: `${out}/ql-phone-add-more.png`, fullPage: true });
+  await wrapPage.getByTestId("add-on-ask").click();
+  await wrapPage.getByTestId("add-on-sent").waitFor({ timeout: 20000 });
+  const { data: askedRows } = await admin.from("lead_events").select("payload, actor_id").eq("lead_id", leadId).eq("type", "add_on_asked");
+  const { data: billAfter } = await admin.from("invoices").select("paid_on").eq("lead_id", leadId).single();
+  const { data: quoteAfterAsk } = await admin.from("quotes").select("accepted_offer, status").eq("id", quote.data.id).single();
+  check(
+    "Ask Keenan about adding this records what they ticked on the timeline, with no actor, and changes neither the bill nor the quote",
+    (await totalOf(wrapPage, "add-on-sent")) === "Sent. Keenan will be in touch." &&
+      askedRows?.length === 1 &&
+      askedRows[0].actor_id === null &&
+      JSON.stringify(askedRows[0].payload?.positions) === "[1]" &&
+      billAfter?.paid_on === null &&
+      quoteAfterAsk?.status === "accepted" &&
+      quoteAfterAsk?.accepted_offer === "main",
+    JSON.stringify(askedRows),
+  );
+  const addWidth = await wrapPage.evaluate(() => document.documentElement.scrollWidth);
+  check("Add more never scrolls sideways on a phone", addWidth <= 390, `${addWidth}px`);
+
+  // Keenan marks it paid: the page and the PDF say so in place of the amount due and how to pay.
+  const paid = await admin.rpc("invoice_mark_paid", { p_lead: leadId, p_on: installedOn, p_method: "etransfer", p_note: `Private ${stamp}` });
+  if (paid.error || paid.data?.ok !== true) throw new Error(`mark paid: ${paid.error?.message ?? JSON.stringify(paid.data)}`);
+  await wrapPage.reload();
+  await settle(wrapPage);
+  await wrapPage.getByTestId("quote-wrapup").waitFor({ timeout: 30000 });
+  const paidText = flat(await wrapPage.locator("body").innerText());
+  const paidPdf = await (await wrapPage.request.get(`${base}${downloadHref}`)).body();
+  check(
+    "once paid, the page says Paid in full on the date with no amount due, no how to pay and no note, and the PDF is still served",
+    (await totalOf(wrapPage, "wrapup-paid")) === `Paid in full on ${wrapLong}. Thank you.` &&
+      (await wrapPage.getByTestId("wrapup-amount-due").count()) === 0 &&
+      (await wrapPage.getByTestId("wrapup-how-to-pay").count()) === 0 &&
+      !paidText.includes(`Private ${stamp}`) &&
+      paidPdf.subarray(0, 4).toString() === "%PDF",
+    paidText.slice(0, 200),
+  );
+  await wrapContext.close();
+
   // ---------------------------------------------------------------- turned off, and the quote domain
   const turnedOff = await admin.rpc("revoke_quote_link", { p_lead_id: leadId });
   const after = await browser.newContext(phone);
@@ -1328,6 +1474,7 @@ try {
     const ids = (owned ?? []).map((row) => row.id);
     if (ids.length > 0) {
       await admin.from("earnings").delete().in("lead_id", ids);
+      await admin.from("invoices").delete().in("lead_id", ids);
       await admin.from("lead_site_visits").delete().in("lead_id", ids);
       await admin.from("lead_mockups").delete().in("lead_id", ids);
       await admin.from("quote_links").delete().in("lead_id", ids);

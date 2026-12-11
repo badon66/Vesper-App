@@ -168,7 +168,7 @@ async function clean() {
     if (files.length > 0) await admin.storage.from(DOCS).remove(files);
     const photos = (mockups ?? []).map((m) => m.storage_path);
     if (photos.length > 0) await admin.storage.from(PHOTOS).remove(photos);
-    for (const table of ["earnings", "slot_holds", "meetings", "quote_links", "quotes", "lead_mockups", "lead_photos", "lead_events"]) await admin.from(table).delete().in("lead_id", ids);
+    for (const table of ["earnings", "invoices", "slot_holds", "meetings", "quote_links", "quotes", "lead_mockups", "lead_photos", "lead_events"]) await admin.from(table).delete().in("lead_id", ids);
     await admin.from("leads").delete().in("id", ids);
   }
   if (staged.agreementSet) await admin.from("settings").update({ agreement_text: null }).eq("id", 1).eq("agreement_text", TEST_AGREEMENT);
@@ -275,7 +275,7 @@ async function layoutAt(page, name, width) {
 // picture's own Looks and Options, and the bar fixed at the bottom, may
 // share its space), and by the end the picture has left the screen.
 async function scrollCheck(engine, launcher, [width, height], main = "quote-live") {
-  const name = `${main === "quote-agreed" ? "accepted page, " : ""}${engine} ${width} x ${height}`;
+  const name = `${main === "quote-agreed" ? "accepted page, " : main === "quote-wrapup" ? "wrap-up, " : ""}${engine} ${width} x ${height}`;
   const context = await launcher.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   await page.goto(`${base}/q/${staged.token}`, { waitUntil: "networkidle" });
@@ -292,7 +292,8 @@ async function scrollCheck(engine, launcher, [width, height], main = "quote-live
     steps += 1;
     last = await page.evaluate(() => {
       const top = document.querySelector('[data-testid="laptop-top"]') ?? document;
-      const picture = top?.querySelector('[data-testid="see-it"]') ?? top?.querySelector('[data-testid="quote-mockup"]')?.closest("figure")?.parentElement;
+      const picture =
+        top?.querySelector('[data-testid="see-it"]') ?? top?.querySelector('[data-testid="quote-mockup"]')?.closest("figure")?.parentElement ?? top?.querySelector('[data-testid="option-picture"]');
       if (!picture) return { missing: true };
       const box = picture.getBoundingClientRect();
       const bar = document.querySelector('[data-testid="quote-bar"]');
@@ -313,14 +314,22 @@ async function scrollCheck(engine, launcher, [width, height], main = "quote-live
           }
         }
       }
-      return { hits, top: Math.round(box.top), bottom: Math.round(box.bottom) };
+      const gridBottom = (document.querySelector('[data-testid="laptop-top"]') ?? document.body).getBoundingClientRect().bottom;
+      return { hits, top: Math.round(box.top), bottom: Math.round(box.bottom), gridBottom: Math.round(gridBottom) };
     });
     if (last.missing) break;
     if (last.hits.length > 0) covered.push(`at ${at} px: ${[...new Set(last.hits)].slice(0, 3).join(" / ")}`);
     if (at >= total) break;
   }
   check(`${name}: scrolled top to bottom in ${steps} steps, the picture never covers any text`, !last?.missing && covered.length === 0, last?.missing ? "no picture found" : covered.slice(0, 3).join("; "));
-  check(`${name}: the picture leaves with the offers`, last && !last.missing && last.bottom <= 0, last ? `picture ends at ${last.bottom} px at the bottom of the page` : "");
+  // On the wrap-up the picture stays beside the bill and ends with it; what
+  // follows (the warranty, their documents) can be shorter than the screen,
+  // so the picture may still be in view at the bottom, above the column.
+  if (main === "quote-wrapup") {
+    check(`${name}: the picture ends with the bill`, last && !last.missing && last.bottom <= last.gridBottom + 1, last ? `picture ends at ${last.bottom} px, the bill at ${last.gridBottom} px` : "");
+  } else {
+    check(`${name}: the picture leaves with the offers`, last && !last.missing && last.bottom <= 0, last ? `picture ends at ${last.bottom} px at the bottom of the page` : "");
+  }
   await context.close();
 }
 
@@ -600,6 +609,54 @@ try {
     }
     for (const size of [[1440, 900], [1280, 800]]) await scrollCheck("Chromium", browser, size, "quote-agreed");
     if (safari) for (const size of [[1440, 900], [1280, 800]]) await scrollCheck("WebKit", safari, size, "quote-agreed");
+  }
+
+  // Round 24: the wrap-up page at laptop size. The service role marks the
+  // job Installed, as Keenan's Outcome card would.
+  {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Etc/GMT+6", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const installed = await admin.rpc("lead_mark_installed", { p_lead: staged.leadId, p_on: today });
+    if (installed.error) throw new Error(`mark installed: ${installed.error.message}`);
+    for (const [width, height] of [[1440, 900], [1280, 800]]) {
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      await page.goto(`${base}/q/${staged.token}`, { waitUntil: "networkidle" });
+      await page.getByTestId("quote-wrapup").waitFor({ timeout: 30000 });
+      const facts = await page.evaluate(() => {
+        const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
+        const picture = rect('[data-testid="option-picture"]');
+        const due = rect('[data-testid="wrapup-due"]');
+        const below = rect('[data-testid="laptop-below"]');
+        return {
+          sideways: document.documentElement.scrollWidth > window.innerWidth,
+          beside: Boolean(picture && due && picture.right <= due.left + 1),
+          centred: below ? Math.round(Math.abs(below.left + below.width / 2 - window.innerWidth / 2)) : 9999,
+          steps: [...document.querySelectorAll('[data-testid="tracker-step"]')].map((e) => `${e.getAttribute("data-step")}:${e.getAttribute("data-state")}`).join(" "),
+          banner: Boolean(document.querySelector('[data-testid="quote-christmas"]')),
+          due: document.querySelector('[data-testid="wrapup-amount-due"]')?.textContent?.trim() ?? null,
+          total: document.querySelector('[data-testid="line-total"]')?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+        };
+      });
+      check(
+        `wrap-up ${width} x ${height}: the picture beside the bill, the rest centred, four steps done, no banner, no sideways scroll, amount due equals the total`,
+        !facts.sideways && facts.beside && facts.centred <= 2 && facts.steps === "meeting:done choose:done visit:done install:done" && !facts.banner && facts.due !== null && facts.total !== null && facts.total.endsWith(facts.due),
+        JSON.stringify(facts),
+      );
+      await page.screenshot({ path: `${out}/${tag}-wrapup-${width}x${height}.png` });
+      // They took the Full wrap, so Add more has nothing more to offer.
+      await page.getByTestId("wrapup-tab-add").click();
+      await page.getByTestId("wrapup-full").waitFor({ timeout: 10000 });
+      const fullText = (await page.getByTestId("wrapup-full").innerText()).replace(/\s+/g, " ");
+      const addSideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      check(
+        `Add more ${width} x ${height}: with the full package bought it says so, with Call and Text, and no sideways scroll`,
+        !addSideways && fullText.includes("You’ve got the full package") && (await page.getByTestId("wrapup-full").getByRole("link", { name: /Call|Text/ }).count()) === 2,
+        fullText.slice(0, 160),
+      );
+      await page.screenshot({ path: `${out}/${tag}-add-more-${width}x${height}.png` });
+      await context.close();
+    }
+    for (const size of [[1440, 900], [1280, 800]]) await scrollCheck("Chromium", browser, size, "quote-wrapup");
   }
 } catch (error) {
   failures += 1;

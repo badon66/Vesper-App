@@ -138,6 +138,7 @@ afterAll(async () => {
   if (lead) {
     await admin.from("quote_revisions").delete().eq("lead_id", lead);
     await admin.from("earnings").delete().eq("lead_id", lead);
+    await admin.from("invoices").delete().eq("lead_id", lead);
     await admin.from("quote_links").delete().eq("lead_id", lead);
     await admin.from("quotes").delete().eq("lead_id", lead);
     await admin.from("lead_events").delete().eq("lead_id", lead);
