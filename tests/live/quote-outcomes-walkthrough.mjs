@@ -1059,6 +1059,13 @@ try {
         (await op.getByTestId("outcome-cancel").count()) === 1 &&
         (await textOf(op.getByTestId("outcome-not-installed"))) === "Not installed yet",
     );
+    check(
+      "the Invoice row shows the number, Mark paid and Change number (looked at only; the owner's session never saves)",
+      /^VL-[0-9]{4,6}, invoiced /.test(await textOf(op.getByTestId("invoice-state"))) &&
+        (await op.getByTestId("outcome-paid").count()) === 1 &&
+        (await textOf(op.getByTestId("outcome-number"))) === "Change number",
+      await textOf(op.getByTestId("quote-outcome-invoice")),
+    );
     await op.getByTestId("quote-outcome").screenshot({ path: `${out}/outcome-owner-installed-1180.png` }).catch(() => {});
     await open(op, "/app/admin/pay");
     const payCard = op.getByTestId("pay-setter").filter({ hasText: a.name });

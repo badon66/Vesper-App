@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database, Json } from "@/types/database";
 import { closeTestDays, openTestDays } from "./install-test-days";
+import { invoiceDigits } from "@/lib/quotes/invoice";
 
 // Round 24 (Keenan, 2026-12-10): the wrap-up page in the database itself.
 // Marking a job Installed issues the next invoice number (VL-1001 is Tina's,
@@ -268,6 +269,33 @@ describe("Mark paid and Undo", () => {
     expect((await admin.rpc("invoice_undo_paid", { p_lead: lead })).data).toEqual({ ok: false, state: "not_paid" });
     expect((await events("invoice_paid_undone")).length).toBe(1);
     expect(((await wrapupFor(anon)).data as Record<string, unknown>).invoice).toMatchObject({ paid_on: null });
+  });
+
+});
+
+describe("Keenan changes the invoice number (2026-12-11)", () => {
+  it("only Keenan; the format and uniqueness hold; the link shows the new number; the timeline has old and new", async () => {
+    const before = await invoiceRow();
+    const fresh = String(900000 + Math.floor(Math.random() * 99999));
+    expect((await setter.client.rpc("invoice_set_number", { p_lead: lead, p_number: fresh })).error?.code).toBe("42501");
+    expect((await admin.rpc("invoice_set_number", { p_lead: lead, p_number: "12" })).data).toEqual({ ok: false, state: "bad_number" });
+    expect((await admin.rpc("invoice_set_number", { p_lead: lead, p_number: "INV-1002" })).data).toEqual({ ok: false, state: "bad_number" });
+    // VL-1001 is Tina's.
+    expect((await admin.rpc("invoice_set_number", { p_lead: lead, p_number: "VL-1001" })).data).toEqual({ ok: false, state: "taken" });
+    expect((await admin.rpc("invoice_set_number", { p_lead: lead, p_number: before?.number ?? "" })).data).toEqual({ ok: true, number: before?.number, unchanged: true });
+    const changed = await admin.rpc("invoice_set_number", { p_lead: lead, p_number: fresh });
+    expect(changed.data).toEqual({ ok: true, number: `VL-${fresh}`, from: before?.number });
+    const after = await invoiceRow();
+    expect(after).toMatchObject({ number: `VL-${fresh}`, issued_on: before?.issued_on, paid_on: null });
+    const rows = await events("invoice_number_changed");
+    expect(rows.length).toBe(1);
+    expect(rows[0].payload).toEqual({ from: before?.number, number: `VL-${fresh}` });
+    const live = (await wrapupFor(anon)).data as Record<string, unknown>;
+    expect((live.invoice as Record<string, unknown>).number).toBe(`VL-${fresh}`);
+    // The digits alone are accepted and prefixed.
+    const back = invoiceDigits(before?.number ?? "");
+    expect((await admin.rpc("invoice_set_number", { p_lead: lead, p_number: back })).data).toEqual({ ok: true, number: before?.number, from: `VL-${fresh}` });
+    expect((await admin.rpc("invoice_set_number", { p_lead: "00000000-0000-0000-0000-000000000000", p_number: fresh })).data).toEqual({ ok: false, state: "not_invoiced" });
   });
 
   it("a revoked link hands out no wrap-up", async () => {

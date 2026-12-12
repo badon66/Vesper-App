@@ -2271,6 +2271,10 @@ export type Database = {
         }
         Returns: Json
       }
+      invoice_set_number: {
+        Args: { p_lead: string; p_number: string }
+        Returns: Json
+      }
       invoice_undo_paid: { Args: { p_lead: string }; Returns: Json }
       is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_sales_side: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -2636,6 +2640,7 @@ export type Database = {
         | "invoice_paid"
         | "invoice_paid_undone"
         | "add_on_asked"
+        | "invoice_number_changed"
       hot_button:
         | "no_ladders"
         | "up_for_christmas"
@@ -2864,6 +2869,7 @@ export const Constants = {
         "invoice_paid",
         "invoice_paid_undone",
         "add_on_asked",
+        "invoice_number_changed",
       ],
       hot_button: [
         "no_ladders",

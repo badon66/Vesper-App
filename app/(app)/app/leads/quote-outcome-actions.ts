@@ -13,6 +13,7 @@ import {
 } from "@/lib/quotes/outcome";
 import { FULL_WRAP_ID } from "@/lib/quotes/offers";
 import { OUTCOME_FALLBACK as OUTCOME_FALLBACK_MESSAGE } from "@/lib/quotes/outcome";
+import { INVOICE_NUMBER_MESSAGES, invoiceNumberFromDigits } from "@/lib/quotes/invoice";
 import { acceptedDiscounts, acceptedTotals } from "@/lib/quotes/outcome-card";
 import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
@@ -378,6 +379,34 @@ export async function markInvoicePaid(input: z.input<typeof paidSchema>): Promis
           : state === "bad_date"
             ? OUTCOME_MESSAGES.bad_date
             : OUTCOME_FALLBACK_MESSAGE;
+    return { ok: false, code: state, message };
+  }
+  refresh(parsed.data.leadId);
+  return { ok: true };
+}
+
+// Keenan changes the invoice's number (2026-12-11): the digits after VL-.
+// The database keeps the format, refuses another invoice's number and
+// records the change on the timeline.
+const numberSchema = z.object({ leadId: id, digits: z.string().trim().regex(/^[0-9]{4,6}$/) });
+
+export async function setInvoiceNumber(input: z.input<typeof numberSchema>): Promise<OutcomeResult> {
+  const refused = await owner();
+  if (refused) return refused;
+  const parsed = numberSchema.safeParse(input);
+  if (!parsed.success) {
+    return parsed.error.issues[0]?.path[0] === "digits"
+      ? { ok: false, code: "bad_number", message: INVOICE_NUMBER_MESSAGES.bad_number }
+      : { ok: false, code: "no_lead", message: OUTCOME_MESSAGES.no_lead };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invoice_set_number", { p_lead: parsed.data.leadId, p_number: invoiceNumberFromDigits(parsed.data.digits) });
+  if (error) return outcomeFailure(error);
+  const result = data as { ok?: boolean; state?: string } | null;
+  if (!result?.ok) {
+    const state = result?.state ?? "failed";
+    const message =
+      state === "taken" ? INVOICE_NUMBER_MESSAGES.taken : state === "bad_number" ? INVOICE_NUMBER_MESSAGES.bad_number : state === "not_invoiced" ? INVOICE_NUMBER_MESSAGES.not_invoiced : OUTCOME_FALLBACK_MESSAGE;
     return { ok: false, code: state, message };
   }
   refresh(parsed.data.leadId);
