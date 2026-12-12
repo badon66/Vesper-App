@@ -8,6 +8,7 @@ import {
   declineQuote,
   markInstalled,
   markInvoicePaid,
+  setInvoiceNumber,
   markNotInstalled,
   setSiteVisitDay,
   undoInvoicePaid,
@@ -23,6 +24,7 @@ import { InstallDaySheet } from "@/components/installs/install-day-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogPanel } from "@/components/ui/dialog-panel";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { PickDay } from "@/lib/installs/calendar";
@@ -55,7 +57,7 @@ import {
   type QuoteStatus,
 } from "@/lib/quotes/outcome";
 import { addDays, calgaryDateOf, formatDay } from "@/lib/time";
-import { PAID_METHOD_OPTIONS, paidWords, type InvoiceFacts } from "@/lib/quotes/invoice";
+import { INVOICE_PREFIX, invoiceDigits, isInvoiceDigits, PAID_METHOD_OPTIONS, paidWords, type InvoiceFacts } from "@/lib/quotes/invoice";
 import { cn } from "@/lib/utils";
 
 // The quote's outcome on the lead page (Keenan, 2026-11-09, round 8). Owner
@@ -120,7 +122,7 @@ export type QuoteOutcomeProps = QuoteOutcomeData & {
   today: string;
 };
 
-type Sheet = "accept" | "decline" | "cancel" | "undo" | "installed" | "not_installed" | "install_on" | "site_visit" | "paid" | "unpaid" | null;
+type Sheet = "accept" | "decline" | "cancel" | "undo" | "installed" | "not_installed" | "install_on" | "site_visit" | "paid" | "unpaid" | "number" | null;
 type Answer = { ok: true } | { ok: false; message: string };
 
 const OPEN_FOR_ACCEPT: readonly QuoteStatus[] = ["draft", "presented", "declined", "cancelled"];
@@ -159,6 +161,8 @@ export function QuoteOutcome({
   const [paidOn, setPaidOn] = useState(today);
   const [paidMethod, setPaidMethod] = useState<InvoiceFacts["paidMethod"]>(null);
   const [paidNote, setPaidNote] = useState("");
+  // Keenan changes the invoice number (2026-12-11): the digits after VL-.
+  const [numberDigits, setNumberDigits] = useState("");
 
   const state = outcomeState(quote.status, leadStatus);
   const offered = outcomeActions(state);
@@ -211,6 +215,7 @@ export function QuoteOutcome({
       setPaidMethod(null);
       setPaidNote("");
     }
+    if (next === "number") setNumberDigits(invoice ? invoiceDigits(invoice.number) : "");
     if (next === "install_on") setPlannedOn(installOn ?? "");
     if (next === "site_visit") setVisitOn(siteVisit.on ?? "");
     setSheet(next);
@@ -422,6 +427,14 @@ export function QuoteOutcome({
                       Mark paid
                     </Button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => open("number")}
+                    className="inline-flex min-h-11 items-center justify-center text-muted-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    data-testid="outcome-number"
+                  >
+                    Change number
+                  </button>
                   {invoice.paidNote ? <span className="block w-full text-muted-foreground text-pretty whitespace-pre-wrap">{invoice.paidNote}</span> : null}
                 </dd>
               </>
@@ -832,6 +845,66 @@ export function QuoteOutcome({
             />
           </div>
           <p className="text-pretty text-muted-foreground">Their wrap-up page and the invoice then say &ldquo;Paid in full&rdquo; in place of the amount due and how to pay.</p>
+          <ActionMessage text={message} />
+        </div>
+      </DialogPanel>
+
+      {/* Change the invoice number: VL- stays, the digits are Keenan's.
+          Their wrap-up page and the PDF show the new number at once. */}
+      <DialogPanel
+        open={sheet === "number"}
+        onClose={close}
+        title="Change the invoice number"
+        testId="outcome-number-sheet"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={close} disabled={pending}>
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={pending || !isInvoiceDigits(numberDigits) || (invoice !== null && invoiceDigits(invoice.number) === numberDigits)}
+              data-testid="outcome-number-confirm"
+              onClick={() => run(() => setInvoiceNumber({ leadId, digits: numberDigits }))}
+            >
+              {pending ? "Saving" : "Change number"}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5 text-sm">
+          {invoice ? (
+            <p className="text-muted-foreground" data-testid="outcome-number-current">
+              Now {invoice.number}, invoiced {formatDay(invoice.issuedOn)}.
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="outcome-number-digits">New number</Label>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-base" aria-hidden="true">
+                {INVOICE_PREFIX}
+              </span>
+              <Input
+                id="outcome-number-digits"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="off"
+                value={numberDigits}
+                onChange={(event) => {
+                  setNumberDigits(event.target.value.replace(/[^0-9]/g, ""));
+                  setMessage(null);
+                }}
+                className="w-32 font-mono text-base"
+                aria-describedby="outcome-number-help"
+                data-testid="outcome-number-digits"
+              />
+            </div>
+            <p id="outcome-number-help" className="text-pretty text-muted-foreground">
+              4 to 6 digits. No two invoices share a number, and the next automatic number follows the highest one.
+            </p>
+          </div>
+          <p className="text-pretty text-muted-foreground">Their wrap-up page and their invoice show the new number right away.</p>
           <ActionMessage text={message} />
         </div>
       </DialogPanel>

@@ -224,6 +224,12 @@ export function describeEvent(event: TimelineEvent, runs: readonly QuoteRun[] | 
       const number = typeof payload.number === "string" ? ` ${payload.number}` : "";
       return `Undid the payment on invoice${number}.`;
     }
+    case "invoice_number_changed": {
+      const from = typeof payload.from === "string" ? payload.from : null;
+      const number = typeof payload.number === "string" ? payload.number : null;
+      if (from && number) return `Changed the invoice number from ${from} to ${number}.`;
+      return number ? `Changed the invoice number to ${number}.` : "Changed the invoice number.";
+    }
     case "add_on_asked": {
       const positions = Array.isArray(payload.positions) ? payload.positions.filter((at): at is number => typeof at === "number") : [];
       const named = runs ? positions.filter((at) => at >= 0 && at < runs.length).map((at) => runName(runs[at], at)) : [];

@@ -38,6 +38,28 @@ export function invoiceGlance(invoice: InvoiceFacts): { text: string; paid: bool
     : { text: `${invoice.number}, invoiced ${formatDay(invoice.issuedOn)}`, paid: false };
 }
 
+// The invoice number's two halves (Keenan can change the digits from the
+// Outcome card, 2026-12-11): "VL-" stays, the digits are his, 4 to 6 of them.
+export const INVOICE_PREFIX = "VL-";
+
+export function invoiceDigits(number: string): string {
+  return number.trim().toUpperCase().replace(/^VL-?/, "");
+}
+
+export function isInvoiceDigits(digits: string): boolean {
+  return /^[0-9]{4,6}$/.test(digits);
+}
+
+export function invoiceNumberFromDigits(digits: string): string {
+  return `${INVOICE_PREFIX}${digits.trim()}`;
+}
+
+export const INVOICE_NUMBER_MESSAGES = {
+  bad_number: "The number is VL- and 4 to 6 digits, like VL-1002.",
+  taken: "Another invoice already has that number.",
+  not_invoiced: "There's no invoice yet. Mark the job Installed first.",
+} as const;
+
 // The timeline's words for the payment method in a payload.
 export function methodWords(value: unknown): string | null {
   return isPaidMethod(value) ? PAID_METHOD_WORDS[value].replace(/^Cheque$/, "cheque").replace(/^Cash$/, "cash") : null;
